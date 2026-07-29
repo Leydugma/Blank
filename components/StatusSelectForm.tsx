@@ -1,5 +1,9 @@
 "use client";
 
+function slug(status: string): string {
+  return status.toLowerCase().replace(/\s+/g, "-");
+}
+
 export default function StatusSelectForm({
   action,
   hidden,
@@ -8,7 +12,7 @@ export default function StatusSelectForm({
 }: {
   action: (formData: FormData) => void;
   hidden: Record<string, string | number>;
-  options: { value: string; label: string }[];
+  options: readonly string[];
   current: string;
 }) {
   return (
@@ -19,12 +23,12 @@ export default function StatusSelectForm({
       <select
         name="status"
         defaultValue={current}
-        className={`status-select chip-${current}`}
+        className={`status-select chip-${slug(current)}`}
         onChange={(e) => e.currentTarget.form?.requestSubmit()}
       >
         {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
+          <option key={o} value={o}>
+            {o}
           </option>
         ))}
       </select>

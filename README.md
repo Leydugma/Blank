@@ -1,9 +1,9 @@
 # Site Register — Development Tracker
 
-A shared tool for tracking real estate development projects: phase, milestone
-timelines (Gantt view), and an approvals/permits register. Built with
-Next.js (App Router) and Vercel Postgres so every project manager who opens
-the link sees the same live data.
+A shared tool for tracking real estate development projects: status, a
+running update log per project, a vendor directory, a map of project
+addresses, and a shared calendar. Built with Next.js (App Router) and Vercel
+Postgres so every project manager who opens the link sees the same live data.
 
 ## Deploy to Vercel
 
@@ -24,12 +24,30 @@ the link sees the same live data.
    ```
    (`db:migrate` just applies `schema.sql`, and is safe to re-run — every
    statement is `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS`.)
-4. **Deploy.** Push to the branch Vercel is tracking, or run `vercel --prod`.
-   Share the resulting URL with your project managers — no login is required,
-   anyone with the link can view and edit.
+4. **Add the optional integrations** (see below) as environment variables in
+   the Vercel project settings, if you want AI summaries and/or email
+   reminders.
+5. **Deploy.** Push to the branch Vercel is tracking, or run `vercel --prod`.
+   Share the resulting URL with your project managers — no login is
+   required, anyone with the link can view and edit.
 
 If you open the deployed URL before step 3 is done, the dashboard shows a
 "Database not connected" notice instead of erroring.
+
+## Optional integrations
+
+Both of these are optional — the app works fully without them, just without
+the AI-summary button or the email-reminder button doing anything.
+
+- **AI project summaries** — set `ANTHROPIC_API_KEY` (an Anthropic API key).
+  The "Generate" button on a project page sends its update log to Claude
+  (`claude-opus-5`) and writes back a short status summary.
+- **Email reminders** — set `RESEND_API_KEY` (a [Resend](https://resend.com)
+  API key). The "Email reminder" button on the dashboard sends today's due
+  follow-ups to the address you configure in the app. Resend's shared
+  `onboarding@resend.dev` sender works out of the box for testing; for
+  production sending, verify your own domain in Resend and set
+  `REMINDER_FROM_EMAIL` (e.g. `Site Register <notifications@yourdomain.com>`).
 
 ## Local development
 
@@ -41,13 +59,19 @@ npm run dev
 
 ## Data model
 
-- **projects** — name, location, phase/status, description, start/target
-  completion dates.
-- **milestones** — per-project timeline entries with a start/end date and
-  status, rendered as Gantt bars on the project page.
-- **approvals** — per-project permit/approval register with authority, due
-  date, and status (Not Started → Submitted → Under Review → Approved /
-  Rejected).
+- **projects** — name, address, status (Planning / In Progress / On Hold /
+  Complete), current vendor, next step, next follow-up date, AI summary, and
+  map pin position/style.
+- **updates** — a chronological log per project (free-text note, optional
+  next step, timeline, follow-up date, vendor) — logging an update refreshes
+  the project's current vendor/next-step/follow-up fields.
+- **vendors** — contact directory (phone, email, notes), matched to projects
+  by the vendor name on their latest update.
+- **calendar_events** — meetings, due dates, and reminders, shown alongside
+  each project's follow-up date on the calendar.
+- **settings** / **reminder_log** — the configured reminder email address and
+  a record of which day reminders were last sent (so the button doesn't
+  double-send on a page refresh).
 
 See `schema.sql` for the exact table definitions.
 
@@ -58,3 +82,6 @@ See `schema.sql` for the exact table definitions.
 - There's no authentication — anyone with the URL can add, edit, or delete
   data. Put it behind Vercel's password protection (Project Settings →
   Deployment Protection) if you want a lightweight gate later.
+- The map geocodes addresses via OpenStreetMap's Nominatim and renders tiles
+  from OpenStreetMap — both public, unauthenticated services with light rate
+  limits (geocoding runs one address at a time, ~1 request/second).

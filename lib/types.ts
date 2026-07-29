@@ -1,79 +1,75 @@
-export type ProjectStatus =
-  | "planning"
-  | "approvals"
-  | "construction"
-  | "complete"
-  | "on_hold";
+export type ProjectStatus = "Planning" | "In Progress" | "On Hold" | "Complete";
 
-export type MilestoneStatus = "not_started" | "in_progress" | "complete" | "delayed";
-
-export type ApprovalStatus =
-  | "not_started"
-  | "submitted"
-  | "under_review"
-  | "approved"
-  | "rejected";
-
-export const PROJECT_STATUSES: { value: ProjectStatus; label: string }[] = [
-  { value: "planning", label: "Planning" },
-  { value: "approvals", label: "Approvals" },
-  { value: "construction", label: "Construction" },
-  { value: "complete", label: "Complete" },
-  { value: "on_hold", label: "On Hold" },
+export const PROJECT_STATUSES: ProjectStatus[] = [
+  "Planning",
+  "In Progress",
+  "On Hold",
+  "Complete",
 ];
 
-export const MILESTONE_STATUSES: { value: MilestoneStatus; label: string }[] = [
-  { value: "not_started", label: "Not Started" },
-  { value: "in_progress", label: "In Progress" },
-  { value: "complete", label: "Complete" },
-  { value: "delayed", label: "Delayed" },
+export type EventType = "Meeting" | "Due date" | "Reminder" | "Other";
+
+export const EVENT_TYPES: EventType[] = ["Meeting", "Due date", "Reminder", "Other"];
+
+export const PIN_COLOR_PRESETS = [
+  "#2F4858",
+  "#5B7553",
+  "#B15A2A",
+  "#B98B1E",
+  "#6B4C9A",
+  "#1F7A8C",
+  "#C2185B",
+  "#455A64",
 ];
 
-export const APPROVAL_STATUSES: { value: ApprovalStatus; label: string }[] = [
-  { value: "not_started", label: "Not Started" },
-  { value: "submitted", label: "Submitted" },
-  { value: "under_review", label: "Under Review" },
-  { value: "approved", label: "Approved" },
-  { value: "rejected", label: "Rejected" },
-];
+export const PIN_SHAPES = ["dot", "square", "ring", "diamond"] as const;
+export type PinShape = (typeof PIN_SHAPES)[number];
 
 export interface Project {
   id: number;
   name: string;
-  location: string | null;
+  address: string | null;
   status: ProjectStatus;
-  description: string | null;
-  start_date: string | null;
-  target_completion_date: string | null;
+  vendor: string | null;
+  next_step: string | null;
+  timeline: string | null;
+  next_follow_up: string | null;
+  ai_summary: string | null;
+  ai_summary_at: string | null;
+  lat: number | null;
+  lng: number | null;
+  pin_color: string | null;
+  pin_shape: PinShape | null;
   created_at: string;
   updated_at: string;
 }
 
-export interface Milestone {
+export interface ProjectUpdate {
   id: number;
   project_id: number;
-  title: string;
-  phase: string | null;
-  start_date: string;
-  end_date: string;
-  status: MilestoneStatus;
-  sort_order: number;
+  text: string;
+  next_step: string | null;
+  timeline: string | null;
+  follow_up: string | null;
+  vendor: string | null;
+  author: string | null;
+  date: string;
 }
 
-export interface Approval {
+export interface Vendor {
   id: number;
-  project_id: number;
   name: string;
-  authority: string | null;
-  status: ApprovalStatus;
-  due_date: string | null;
-  submitted_date: string | null;
-  decision_date: string | null;
+  phone: string | null;
+  email: string | null;
   notes: string | null;
-  sort_order: number;
 }
 
-export interface ProjectWithDetails extends Project {
-  milestones: Milestone[];
-  approvals: Approval[];
+export interface CalendarEvent {
+  id: number;
+  title: string;
+  date: string;
+  time: string | null;
+  type: EventType;
+  project_id: number | null;
+  notes: string | null;
 }

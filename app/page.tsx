@@ -1,9 +1,10 @@
-import SiteHeader from "@/components/SiteHeader";
+import { AlertTriangle } from "lucide-react";
+import TopBar from "@/components/TopBar";
 import ProjectCard from "@/components/ProjectCard";
-import { getDashboardData } from "@/lib/queries";
+import ReminderBanner from "@/components/ReminderBanner";
+import { getProjects, getSetting, getReminderSentToday } from "@/lib/queries";
 import { isDbConfigured } from "@/lib/db";
-import { PROJECT_STATUSES } from "@/lib/types";
-import { todayISO } from "@/lib/dates";
+import { formatDate, isOverdue, todayISO } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export default async function DashboardPage() {
   if (!isDbConfigured()) {
     return (
       <>
-        <SiteHeader />
+        <TopBar />
         <div className="shell">
           <SetupNotice />
         </div>
@@ -19,13 +20,17 @@ export default async function DashboardPage() {
     );
   }
 
-  let data;
+  let projects, notifyEmail, alreadySent;
   try {
-    data = await getDashboardData();
+    [projects, notifyEmail, alreadySent] = await Promise.all([
+      getProjects(),
+      getSetting("notify_email"),
+      getReminderSentToday(),
+    ]);
   } catch {
     return (
       <>
-        <SiteHeader />
+        <TopBar />
         <div className="shell">
           <SetupNotice />
         </div>
@@ -33,76 +38,57 @@ export default async function DashboardPage() {
     );
   }
 
-  const { projects, milestones, approvals } = data;
   const today = todayISO();
-
-  const openApprovals = approvals.filter(
-    (a) => a.status !== "approved" && a.status !== "rejected"
-  );
-  const overdueApprovals = openApprovals.filter((a) => a.due_date && a.due_date < today);
-  const activeProjects = projects.filter((p) => p.status !== "complete");
-  const in14 = new Date();
-  in14.setDate(in14.getDate() + 14);
-  const upcomingMilestones = milestones.filter(
-    (m) => m.status !== "complete" && m.start_date >= today && m.start_date <= in14.toISOString().slice(0, 10)
-  );
+  const withFollowUp = projects.filter((p) => p.next_follow_up);
+  const overdue = withFollowUp
+    .filter((p) => isOverdue(p.next_follow_up))
+    .sort((a, b) => (a.next_follow_up as string).localeCompare(b.next_follow_up as string));
+  const dueToday = withFollowUp.filter((p) => p.next_follow_up === today);
 
   return (
     <>
-      <SiteHeader />
+      <TopBar />
       <div className="shell">
-        <div className="summary-strip">
-          <div className="summary-cell">
-            <div className="summary-value">{activeProjects.length}</div>
-            <div className="summary-label">Active Projects</div>
-          </div>
-          <div className="summary-cell">
-            <div className="summary-value">{openApprovals.length}</div>
-            <div className="summary-label">Approvals Open</div>
-          </div>
-          <div className="summary-cell">
-            <div className={`summary-value ${overdueApprovals.length ? "warn" : ""}`}>
-              {overdueApprovals.length}
+        <div className="page-head">
+          <div>
+            <div className="fx page-title">Projects</div>
+            <div className="page-sub">
+              {projects.length} project{projects.length === 1 ? "" : "s"} on file
             </div>
-            <div className="summary-label">Approvals Overdue</div>
-          </div>
-          <div className="summary-cell">
-            <div className="summary-value">{upcomingMilestones.length}</div>
-            <div className="summary-label">Milestones Next 14 Days</div>
           </div>
         </div>
 
+        {dueToday.length > 0 && (
+          <ReminderBanner
+            dueToday={dueToday}
+            notifyEmail={notifyEmail || ""}
+            alreadySent={alreadySent}
+          />
+        )}
+
+        {overdue.length > 0 && (
+          <div className="banner banner-rust">
+            <div className="banner-head">
+              <AlertTriangle size={15} /> {overdue.length} follow-up{overdue.length > 1 ? "s" : ""} overdue
+            </div>
+            {overdue.map((p) => (
+              <a key={p.id} href={`/projects/${p.id}`} className="banner-row">
+                <b>{p.name}</b> — was due {formatDate(p.next_follow_up)}
+              </a>
+            ))}
+          </div>
+        )}
+
         {projects.length === 0 ? (
           <div className="empty-state">
-            No projects yet. Use "+ New Project" to register your first development.
+            <div className="fx">No projects yet</div>
+            <div style={{ fontSize: 13.5 }}>Use &ldquo;New project&rdquo; to add your first one.</div>
           </div>
         ) : (
-          <div className="kanban">
-            {PROJECT_STATUSES.map((column) => {
-              const columnProjects = projects.filter((p) => p.status === column.value);
-              return (
-                <div key={column.value}>
-                  <div className="kanban-column-head">
-                    <span className="kanban-column-title">{column.label}</span>
-                    <span className="kanban-column-count">{columnProjects.length}</span>
-                  </div>
-                  <div className="kanban-cards">
-                    {columnProjects.length === 0 ? (
-                      <div className="kanban-empty">Empty</div>
-                    ) : (
-                      columnProjects.map((project) => (
-                        <ProjectCard
-                          key={project.id}
-                          project={project}
-                          milestones={milestones.filter((m) => m.project_id === project.id)}
-                          approvals={approvals.filter((a) => a.project_id === project.id)}
-                        />
-                      ))
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {projects.map((p) => (
+              <ProjectCard key={p.id} project={p} />
+            ))}
           </div>
         )}
       </div>
@@ -113,7 +99,9 @@ export default async function DashboardPage() {
 function SetupNotice() {
   return (
     <div className="panel" style={{ marginTop: 24 }}>
-      <h2 style={{ marginBottom: 10 }}>Database not connected</h2>
+      <h2 className="fx" style={{ marginBottom: 10, fontSize: 18 }}>
+        Database not connected
+      </h2>
       <p className="muted">
         This project isn&rsquo;t wired up to a Postgres database yet. In the Vercel
         dashboard, open this project, add the <strong>Postgres</strong> storage
