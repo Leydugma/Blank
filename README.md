@@ -11,9 +11,10 @@ Postgres so every project manager who opens the link sees the same live data.
    and import this repository (`leydugma/blank`, branch
    `claude/web-page-artifact-92losl` or whichever branch you deploy from).
 2. **Add a Postgres database.** In the new project, go to the **Storage**
-   tab → **Create Database** → **Postgres** (Neon-backed). Accept the
-   default name and connect it to the project — this automatically sets the
-   `POSTGRES_URL` (and related) environment variables.
+   tab and add a database (either the classic **Postgres** option or the
+   **Neon** marketplace integration — both are Neon-backed). Connect it to
+   the project. Depending on which path Vercel offers you, this sets either
+   `POSTGRES_URL` or `DATABASE_URL` — the app checks both, so either is fine.
 3. **Create the tables.** The app ships with `schema.sql` and a migration
    script. Run it once against the new database:
    ```bash
